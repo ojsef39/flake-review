@@ -39,6 +39,10 @@ on:
         description: "Don't add the cachix cache as a substituter (push-only); set to false to also pull from it"
         type: boolean
         default: true
+      cachix-skip-unfree:
+        description: "Don't push packages with an unfree license to the cachix cache"
+        type: boolean
+        default: false
     secrets:
       cachix-auth-token:
         description: "Cachix auth token (push is skipped when absent, e.g. on fork PRs)"
@@ -92,6 +96,7 @@ jobs:
           PACKAGES: ${{ inputs.packages }}
           PR_URL: ${{ inputs.pr-url }}
           CACHIX_CACHE: ${{ inputs.cachix-cache }}
+          CACHIX_SKIP_UNFREE: ${{ inputs.cachix-skip-unfree }}
           CACHIX_AUTH_TOKEN: ${{ secrets.cachix-auth-token }}
         run: |
           if [ -z "$PR_URL" ]; then
@@ -108,6 +113,9 @@ jobs:
           cachix_args=()
           if [ -n "$CACHIX_CACHE" ] && [ -n "$CACHIX_AUTH_TOKEN" ]; then
             cachix_args=(--cachix "$CACHIX_CACHE")
+            if [ "$CACHIX_SKIP_UNFREE" = "true" ]; then
+              cachix_args+=(--cachix-skip-unfree)
+            fi
           elif [ -n "$CACHIX_CACHE" ]; then
             echo "::notice::cachix-auth-token not available (fork PR?); skipping cachix push."
           fi
