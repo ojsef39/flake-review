@@ -149,7 +149,7 @@ jobs:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 ```
 
-The cache is push-only by default. Set `cachix-skip-substituter: false` if builds should also pull from it. Set `cachix-skip-unfree: true` to keep packages with an unfree license out of the cache. Fork PRs don't get secrets, so the push is skipped there.
+The cache is push-only by default. Set `cachix-skip-substituter: false` if builds should also pull from it. Set `cachix-skip-unfree: true` to keep packages with an unfree license out of the cache. This checks only the license of each reviewed package: `cachix push` uploads the whole runtime closure, so an unfree dependency of a free package is still pushed. Fork PRs don't get secrets, so the push is skipped there.
 
 See [flake-review-build-reusable.yml](.github/workflows/flake-review-build-reusable.yml), [flake-review-comment-reusable.yml](.github/workflows/flake-review-comment-reusable.yml), and [flake-review-reusable.yml](.github/workflows/flake-review-reusable.yml) for inputs.
 

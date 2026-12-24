@@ -1,12 +1,25 @@
 """Push build outputs to a Cachix binary cache."""
 
+import json
 import shutil
 import sys
 from pathlib import Path
 
-from .build import BuildResults
-from .flake import DerivationInfo
+from .build import BuildResult, BuildResults
 from .utils import run_command
+
+LICENSE_EXPR = """
+p: let
+  meta = p.meta or {};
+  license = meta.license or [];
+  licenses = if builtins.isList license then license else [license];
+in {
+  unfree = meta.unfree or (builtins.any (l: !(l.free or true)) licenses);
+  outputs =
+    map (o: builtins.unsafeDiscardStringContext p.${o}.outPath)
+    (p.outputs or ["out"]);
+}
+"""
 
 
 def collect_store_paths(results: BuildResults) -> list[str]:
@@ -25,31 +38,35 @@ def collect_store_paths(results: BuildResults) -> list[str]:
     return paths
 
 
-def is_unfree(flake_path: Path, derivation: DerivationInfo) -> bool:
-    """Whether a package's license is unfree.
+def is_unfree(flake_path: Path, result: BuildResult) -> bool:
+    """Whether a built package's license is unfree.
 
-    A package whose license can't be evaluated counts as unfree, so that it is
-    never pushed by accident.
+    Anything that can't be confirmed as free counts as unfree: a failing
+    evaluation, or a flake that no longer evaluates to the built outputs.
     """
-    result = run_command(
+    evaluated = run_command(
         [
             "nix",
             "eval",
             "--json",
-            f"{flake_path}#{derivation.attr_path}",
+            f"{flake_path}#{result.derivation.attr_path}",
             "--apply",
-            "p: p.meta.unfree or false",
+            LICENSE_EXPR,
         ],
         check=False,
     )
-    return result.returncode != 0 or result.stdout.strip() != "false"
+    if evaluated.returncode != 0:
+        return True
+    info = json.loads(evaluated.stdout)
+    built = (result.output_path or "").split()
+    return info["unfree"] or not set(built) <= set(info["outputs"])
 
 
 def without_unfree(flake_path: Path, results: BuildResults) -> BuildResults:
     """Drop successful builds of unfree packages."""
     kept = []
     for result in results.successful:
-        if is_unfree(flake_path, result.derivation):
+        if is_unfree(flake_path, result):
             print(f"Not pushing unfree package {result.derivation.attr_path}")
         else:
             kept.append(result)

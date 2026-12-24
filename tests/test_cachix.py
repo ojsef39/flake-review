@@ -1,5 +1,6 @@
 """Tests for cachix push functionality."""
 
+import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -116,14 +117,25 @@ def test_push_to_cachix_failure() -> None:
 
 
 @pytest.mark.parametrize(
-    ("returncode", "stdout", "expected"),
-    [(0, "false\n", False), (0, "true\n", True), (1, "", True)],
+    ("returncode", "unfree", "outputs", "expected"),
+    [
+        (0, False, ["/nix/store/a", "/nix/store/a-dev"], False),
+        (0, True, ["/nix/store/a"], True),
+        (0, False, ["/nix/store/newer"], True),
+        (1, False, [], True),
+    ],
 )
-def test_is_unfree(returncode: int, stdout: str, expected: bool) -> None:
-    """Unfree packages and failed evaluations both count as unfree."""
+def test_is_unfree(
+    returncode: int, unfree: bool, outputs: list[str], expected: bool
+) -> None:
+    """Only a successful evaluation of the built outputs can confirm free."""
+    stdout = (
+        json.dumps({"unfree": unfree, "outputs": outputs}) if not returncode else ""
+    )
     mock_result = MagicMock(returncode=returncode, stdout=stdout)
+    result = BuildResult(derivation=_drv("a"), success=True, output_path="/nix/store/a")
     with patch("flake_review.cachix.run_command", return_value=mock_result):
-        assert is_unfree(Path("/flake"), _drv("a")) is expected
+        assert is_unfree(Path("/flake"), result) is expected
 
 
 def test_without_unfree() -> None:
@@ -136,7 +148,8 @@ def test_without_unfree() -> None:
         ]
     )
     with patch(
-        "flake_review.cachix.is_unfree", side_effect=lambda _, drv: drv.name == "b"
+        "flake_review.cachix.is_unfree",
+        side_effect=lambda _, r: r.derivation.name == "b",
     ):
         kept = without_unfree(Path("/flake"), results)
     assert collect_store_paths(kept) == ["/nix/store/a"]

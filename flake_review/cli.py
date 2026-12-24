@@ -379,7 +379,10 @@ def _add_common_args(p: argparse.ArgumentParser, *, has_build: bool = True) -> N
         p.add_argument(
             "--cachix-skip-unfree",
             action="store_true",
-            help="Don't push packages with an unfree license to Cachix",
+            help=(
+                "Don't push packages with an unfree license to Cachix "
+                "(their own license only, dependencies are not checked)"
+            ),
         )
 
 
