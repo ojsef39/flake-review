@@ -2,8 +2,10 @@
 
 import shutil
 import sys
+from pathlib import Path
 
 from .build import BuildResults
+from .flake import DerivationInfo
 from .utils import run_command
 
 
@@ -21,6 +23,37 @@ def collect_store_paths(results: BuildResults) -> list[str]:
             line.strip() for line in result.output_path.splitlines() if line.strip()
         )
     return paths
+
+
+def is_unfree(flake_path: Path, derivation: DerivationInfo) -> bool:
+    """Whether a package's license is unfree.
+
+    A package whose license can't be evaluated counts as unfree, so that it is
+    never pushed by accident.
+    """
+    result = run_command(
+        [
+            "nix",
+            "eval",
+            "--json",
+            f"{flake_path}#{derivation.attr_path}",
+            "--apply",
+            "p: p.meta.unfree or false",
+        ],
+        check=False,
+    )
+    return result.returncode != 0 or result.stdout.strip() != "false"
+
+
+def without_unfree(flake_path: Path, results: BuildResults) -> BuildResults:
+    """Drop successful builds of unfree packages."""
+    kept = []
+    for result in results.successful:
+        if is_unfree(flake_path, result.derivation):
+            print(f"Not pushing unfree package {result.derivation.attr_path}")
+        else:
+            kept.append(result)
+    return BuildResults(results=kept)
 
 
 def push_to_cachix(cache: str, results: BuildResults) -> bool:

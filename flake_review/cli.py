@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .build import build_changes
-from .cachix import push_to_cachix
+from .cachix import push_to_cachix, without_unfree
 from .flake import FlakeOutputs, compare_outputs
 from .github import GithubClient, parse_pr_url
 from .report import (
@@ -80,7 +80,10 @@ def _review_changes(
     cachix_ok = True
     cachix_cache = getattr(args, "cachix", None)
     if cachix_cache and results.successful:
-        cachix_ok = push_to_cachix(cachix_cache, results)
+        to_push = results
+        if getattr(args, "cachix_skip_unfree", False):
+            to_push = without_unfree(head_path, results)
+        cachix_ok = push_to_cachix(cachix_cache, to_push)
 
     nix_diffs = collect_nix_diffs(changes)
 
@@ -372,6 +375,11 @@ def _add_common_args(p: argparse.ArgumentParser, *, has_build: bool = True) -> N
                 "Push successful builds to this Cachix cache "
                 "(needs cachix in PATH, auth via CACHIX_AUTH_TOKEN or cachix config)"
             ),
+        )
+        p.add_argument(
+            "--cachix-skip-unfree",
+            action="store_true",
+            help="Don't push packages with an unfree license to Cachix",
         )
 
 

@@ -63,6 +63,7 @@ flake-review compare main feature-branch
 | `--no-build`           | Only compare outputs, skip building                     |
 | `--max-workers <n>`    | Max parallel build workers (default: 4)                 |
 | `--cachix <cache>`     | Push successful builds to this Cachix cache             |
+| `--cachix-skip-unfree` | Don't push packages with an unfree license to Cachix    |
 | `--post-result`        | Post results as GitHub PR comment                       |
 | `--show-result`        | Print the markdown report to console                    |
 
@@ -148,7 +149,7 @@ jobs:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 ```
 
-The cache is push-only by default. Set `cachix-skip-substituter: false` if builds should also pull from it. Fork PRs don't get secrets, so the push is skipped there.
+The cache is push-only by default. Set `cachix-skip-substituter: false` if builds should also pull from it. Set `cachix-skip-unfree: true` to keep packages with an unfree license out of the cache. Fork PRs don't get secrets, so the push is skipped there.
 
 See [flake-review-build-reusable.yml](.github/workflows/flake-review-build-reusable.yml), [flake-review-comment-reusable.yml](.github/workflows/flake-review-comment-reusable.yml), and [flake-review-reusable.yml](.github/workflows/flake-review-reusable.yml) for inputs.
 
